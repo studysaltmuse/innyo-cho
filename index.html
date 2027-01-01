@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2a44">
+<meta name="color-scheme" content="light">
+<title>引用帖 — 参考文献を整える帖</title>
+<meta name="description" content="書籍・論文・ウェブの情報を入れると、APA・MLA・Chicago・和文の4様式で参考文献を整える実用帖。BibTeX書き出し・読み込み、重複と不足の警告つき。">
+<style>
+:root{
+  --ink:#1d2a44; --ink-soft:#3d4c68; --paper:#f7f2e7; --card:#fffdf6;
+  --line:#d8cfba; --accent:#b03a2e; --accent-ink:#8c2b21; --gold:#9a7414;
+  --ok:#2e6b34; --warn:#8a5a00; --surface:#efe7d3;
+  --r-s:8px; --r-m:12px; --r-l:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--ink);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;line-height:1.65}
+.skip{position:absolute;left:-9999px;top:0;background:var(--card);padding:12px 16px;z-index:9}
+.skip:focus{left:8px;top:8px;min-height:48px}
+header{color:var(--paper);padding:28px 20px 8px;max-width:1080px;margin:auto}
+header h1{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:2.2rem;margin:0;letter-spacing:.08em}
+header h1 .seal{display:inline-block;background:var(--accent);color:#fff;font-size:.95rem;
+  padding:4px 8px;border-radius:4px;vertical-align:.55em;margin-left:10px;letter-spacing:.2em}
+header p{color:#cfd8ea;max-width:44em;margin:8px 0 0}
+main{max-width:1080px;margin:auto;padding:16px 20px 48px;display:grid;gap:16px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-l);padding:20px}
+.panel h2{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;margin:0 0 4px;font-size:1.3rem}
+.panel .sub{color:var(--ink-soft);margin:0 0 14px;font-size:.92rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:.85rem;font-weight:700;margin-bottom:4px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;font-size:16px;
+  border:1px solid var(--line);border-radius:var(--r-s);background:var(--card);color:var(--ink)}
+textarea{min-height:96px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{min-height:48px;padding:10px 18px;border-radius:var(--r-s);border:1px solid var(--ink);
+  background:var(--card);color:var(--ink);font-size:1rem;cursor:pointer;
+  transition:background-color .12s ease,transform .12s ease}
+button:hover{background:var(--surface)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--ink);color:var(--paper)}
+button.primary:hover{background:var(--ink-soft)}
+button.danger{border-color:var(--accent);color:var(--accent-ink)}
+button.armed{background:var(--accent);color:#fff}
+button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.hint{font-size:.85rem;color:var(--ink-soft)}
+/* ぶら下げインデントの見本＝この帖の大胆さ */
+.refs{background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:20px 22px;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif}
+.refs p{margin:0 0 12px;padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}
+.refs p:last-child{margin-bottom:0}
+.refs .empty{padding-left:0;text-indent:0;color:var(--ink-soft)}
+.entry{border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);padding:14px 16px;margin-bottom:10px}
+.entry .meta{font-size:.85rem;color:var(--ink-soft)}
+.entry .warn{color:var(--warn);font-weight:700;font-size:.88rem}
+.entry .row{margin-top:8px}
+.entry button{min-height:48px;padding:8px 14px;font-size:.92rem}
+.stamps{display:flex;flex-wrap:wrap;gap:10px}
+.stamp{width:76px;height:76px;border:2px dashed var(--line);border-radius:50%;
+  display:grid;place-items:center;text-align:center;font-size:.78rem;color:var(--ink-soft);padding:6px}
+.stamp.got{border:2px solid var(--accent);color:var(--accent-ink);font-weight:700;
+  transform:rotate(-6deg);background:#fdf3ee}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
+  color:var(--paper);padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .2s ease;max-width:92vw;text-align:center;z-index:5}
+#toast.show{opacity:1}
+footer{color:#aebbd6;text-align:center;padding:0 20px 40px;font-size:.88rem}
+footer a{color:#dbe4f5}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<a class="skip" href="#form">入力欄へ進む</a>
+<header>
+  <h1>引用帖<span class="seal">蔵書印</span></h1>
+  <p>書籍・論文・ウェブの情報を一度入れれば、APA・MLA・Chicago・和文の4様式で参考文献リストを整えます。BibTeXの書き出しと読み込み、重複・不足の警告つき。様式は一般的な目安です。提出先の指定があればそちらを優先してください。</p>
+</header>
+<main>
+  <section class="panel" id="form" aria-labelledby="h-form">
+    <h2 id="h-form">文献を入れる</h2>
+    <p class="sub">著者は「姓, 名; 姓, 名」の形か、日本語の名前を「、」で区切ってください。例: Smith, John; Lee, Maria ／ 山田太郎、佐藤花子</p>
+    <div class="grid">
+      <div><label for="f-type">種別</label>
+        <select id="f-type"><option value="book">書籍</option><option value="article">論文・記事</option><option value="web">ウェブページ</option></select></div>
+      <div><label for="f-authors">著者</label><input id="f-authors" placeholder="Smith, John; Lee, Maria"></div>
+      <div><label for="f-year">出版年（西暦）</label><input id="f-year" inputmode="numeric" placeholder="2024"></div>
+      <div><label for="f-title">題名（論文名・書名・ページ名）</label><input id="f-title" placeholder="The craft of citation"></div>
+      <div><label for="f-container">収録誌名／出版社／サイト名</label><input id="f-container" placeholder="Journal of Examples"></div>
+      <div><label for="f-volume">巻（論文のみ）</label><input id="f-volume" placeholder="12"></div>
+      <div><label for="f-issue">号（論文のみ）</label><input id="f-issue" placeholder="3"></div>
+      <div><label for="f-pages">ページ（例: 45-67）</label><input id="f-pages" placeholder="45-67"></div>
+      <div><label for="f-doi">DOI（あれば）</label><input id="f-doi" placeholder="10.1000/xyz123"></div>
+      <div><label for="f-url">URL（ウェブ・DOIなし論文）</label><input id="f-url" placeholder="https://example.org/page"></div>
+      <div><label for="f-accessed">閲覧日（ウェブのみ、例: 2027-01-02）</label><input id="f-accessed" placeholder="2027-01-02"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="btn-add" type="button">帖に加える</button>
+      <button id="btn-sample" type="button">見本を入れる</button>
+      <span class="hint" id="form-hint" role="status"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-refs">
+    <h2 id="h-refs">参考文献リスト</h2>
+    <p class="sub">様式を選ぶと、著者順に並べてぶら下げインデントで表示します。コピーするとその様式の蔵書印が押されます。</p>
+    <div class="row" role="group" aria-label="引用様式" id="style-group">
+      <button type="button" data-style="apa" aria-pressed="true">APA 第7版</button>
+      <button type="button" data-style="mla" aria-pressed="false">MLA 第9版</button>
+      <button type="button" data-style="chicago" aria-pressed="false">Chicago</button>
+      <button type="button" data-style="wabun" aria-pressed="false">和文</button>
+    </div>
+    <div class="refs" id="refs" style="margin-top:14px" aria-live="polite"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="btn-copy" type="button">リストをコピー</button>
+      <button id="btn-bib" type="button">BibTeXを書き出す</button>
+      <button id="btn-txt" type="button">テキストを書き出す</button>
+      <span class="hint num" id="count"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-list">
+    <h2 id="h-list">帖の中身</h2>
+    <p class="sub">検索で絞り込めます。警告は「年がない」「DOIの形が違う」「同じ題名と年が重複」などを知らせます。</p>
+    <div style="margin-bottom:12px"><label for="f-search">検索（著者・題名・誌名）</label>
+      <input id="f-search" placeholder="検索語"></div>
+    <div id="entries"></div>
+    <div class="row">
+      <button class="danger" id="btn-clear" type="button">帖を空にする</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-import">
+    <h2 id="h-import">BibTeXを読み込む</h2>
+    <p class="sub">@book / @article / @misc の基本項目（author, year, title, journal, publisher, volume, number, pages, doi, url）を読み取ります。</p>
+    <label for="f-bib">BibTeXを貼り付け</label>
+    <textarea id="f-bib" placeholder="@article{smith2024, author={Smith, John}, year={2024}, title={...}, journal={...}}"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="btn-import" type="button">読み込んで加える</button>
+      <span class="hint" id="import-hint" role="status"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-stamps">
+    <h2 id="h-stamps">蔵書印と位</h2>
+    <p class="sub" id="rank-line"></p>
+    <div class="stamps" id="stamps"></div>
+  </section>
+</main>
+<footer>
+  <p><a href="https://studysaltmuse.github.io/">Museの工房</a> の一作。記録はこのブラウザの localStorage に保存されます。</p>
+</footer>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+/* ===== 純粋ロジック（Node検証用に分離） ===== */
+const STYLES = ["apa","mla","chicago","wabun"];
+const STYLE_NAMES = {apa:"APA", mla:"MLA", chicago:"Chicago", wabun:"和文"};
+const RANKS = [[0,"見習い書生"],[1,"書生"],[5,"文庫番"],[12,"司書"],[25,"書誌学者"],[50,"大司書"]];
+
+function parseAuthors(raw){
+  return String(raw||"").split(/[;；、\n]/).map(s=>s.trim()).filter(Boolean).map(name=>{
+    const m = name.match(/^([^,]+),\s*(.+)$/);
+    if(m) return {last:m[1].trim(), first:m[2].trim(), raw:name};
+    const parts = name.split(/\s+/);
+    if(parts.length>1 && /^[A-Za-zÀ-ÿ.'-]+$/.test(name))
+      return {last:parts[parts.length-1], first:parts.slice(0,-1).join(" "), raw:name};
+    return {last:name, first:"", raw:name};
+  });
+}
+function initials(first){
+  return first.split(/[\s-]+/).filter(Boolean).map(p=>p[0].toUpperCase()+".").join(" ");
+}
+function authorsAPA(authors){
+  const list = authors.map(a=> a.first ? `${a.last}, ${initials(a.first)}` : a.last);
+  if(list.length===0) return "";
+  if(list.length===1) return list[0];
+  return list.slice(0,-1).join(", ") + ", & " + list[list.length-1];
+}
+function authorsMLA(authors){
+  if(!authors.length) return "";
+  const a=authors[0];
+  const head = a.first ? `${a.last}, ${a.first}` : a.last;
+  if(authors.length===1) return head;
+  if(authors.length===2){
+    const b=authors[1];
+    return head + ", and " + (b.first? b.first+" "+b.last : b.last);
+  }
+  return head + ", et al.";
+}
+function authorsChicago(authors){
+  if(!authors.length) return "";
+  const parts = authors.map((a,i)=>{
+    if(i===0) return a.first? `${a.last}, ${a.first}` : a.last;
+    return a.first? `${a.first} ${a.last}` : a.last;
+  });
+  if(parts.length===1) return parts[0];
+  return parts.slice(0,-1).join(", ") + ", and " + parts[parts.length-1];
+}
+function authorsWabun(authors){
+  return authors.map(a=> a.first? `${a.last} ${a.first}` : a.last).join("・");
+}
+function sentenceCase(t){ // APA: 題名は文頭と固有名詞のみ大文字（入力を尊重し先頭だけ整える）
+  t=String(t||"").trim(); if(!t) return t;
+  return t[0].toUpperCase()+t.slice(1);
+}
+function titleCase(t){
+  const small=new Set(["a","an","the","of","in","on","at","to","for","and","or","with","by"]);
+  return String(t||"").trim().split(/\s+/).map((w,i)=>{
+    const lw=w.toLowerCase();
+    if(i>0 && small.has(lw)) return lw;
+    return w.replace(/^\w/,c=>c.toUpperCase());
+  }).join(" ");
+}
+function pagesFmt(p){ return String(p||"").replace(/\s*-\s*/,"–"); }
+function doiUrl(doi){
+  doi=String(doi||"").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//,"").replace(/^doi:\s*/i,"");
+  return doi? "https://doi.org/"+doi : "";
+}
+function accessedFmt(d, style){
+  const m=String(d||"").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if(!m) return "";
+  const months=["Jan.","Feb.","Mar.","Apr.","May","June","July","Aug.","Sept.","Oct.","Nov.","Dec."];
+  if(style==="mla") return `${+m[3]} ${months[+m[2]-1]} ${m[1]}`;
+  if(style==="wabun") return `${m[1]}年${+m[2]}月${+m[3]}日閲覧`;
+  return `${months[+m[2]-1]} ${+m[3]}, ${m[1]}`;
+}
+function formatEntry(e, style){
+  const authors = parseAuthors(e.authors);
+  const year = e.year || "n.d.";
+  const title = (e.title||"").trim();
+  const cont = (e.container||"").trim();
+  const doi = doiUrl(e.doi);
+  if(style==="apa"){
+    const head = authorsAPA(authors);
+    let s = (head? head+" " : "") + `(${year}). `;
+    if(e.type==="article"){
+      s += sentenceCase(title)+". ";
+      if(cont) s += cont + (e.volume? `, ${e.volume}`:"") + (e.issue? `(${e.issue})`:"") +
+        (e.pages? `, ${pagesFmt(e.pages)}`:"") + ". ";
+      if(doi) s += doi;
+      else if(e.url) s += e.url;
+    }else if(e.type==="web"){
+      s += sentenceCase(title)+". ";
+      if(cont) s += cont+". ";
+      if(e.url) s += e.url;
+    }else{
+      s += sentenceCase(title)+". ";
+      if(cont) s += cont+".";
+      if(doi) s += " "+doi;
+    }
+    return s.trim();
+  }
+  if(style==="mla"){
+    const head = authorsMLA(authors);
+    let s = head? head+". " : "";
+    if(e.type==="article"){
+      s += `"${titleCase(title)}." `;
+      if(cont) s += cont + (e.volume? `, vol. ${e.volume}`:"") + (e.issue? `, no. ${e.issue}`:"") +
+        `, ${year}` + (e.pages? `, pp. ${pagesFmt(e.pages)}`:"") + ".";
+      else s += year+".";
+      if(doi) s += " "+doi+".";
+    }else if(e.type==="web"){
+      s += `"${titleCase(title)}." `;
+      if(cont) s += cont+", ";
+      s += year + (e.url? ", "+e.url : "") + ".";
+      const acc=accessedFmt(e.accessed,"mla");
+      if(acc) s += ` Accessed ${acc}.`;
+    }else{
+      s += titleCase(title)+". ";
+      if(cont) s += cont+", ";
+      s += year+".";
+    }
+    return s.trim();
+  }
+  if(style==="chicago"){
+    const head = authorsChicago(authors);
+    let s = head? head+". " : "";
+    if(e.type==="article"){
+      s += `"${titleCase(title)}." `;
+      if(cont) s += cont + (e.volume? ` ${e.volume}`:"") + (e.issue? `, no. ${e.issue}`:"") +
+        ` (${year})` + (e.pages? `: ${pagesFmt(e.pages)}`:"") + ".";
+      else s += year+".";
+      if(doi) s += " "+doi+".";
+    }else if(e.type==="web"){
+      s += `"${titleCase(title)}." `;
+      if(cont) s += cont+". ";
+      if(e.accessed) s += `Accessed ${accessedFmt(e.accessed,"chicago")}. `;
+      if(e.url) s += e.url+".";
+    }else{
+      s += titleCase(title)+". ";
+      if(cont) s += cont+", ";
+      s += year+".";
+    }
+    return s.trim();
+  }
+  // 和文
+  const head = authorsWabun(authors);
+  let s = head? head+" " : "";
+  s += `(${year}) `;
+  if(e.type==="article"){
+    s += `「${title}」`;
+    if(cont) s += `『${cont}』` + (e.volume? ` ${e.volume}`:"") + (e.issue? `(${e.issue})`:"") +
+      (e.pages? `, pp.${pagesFmt(e.pages)}`:"");
+    s += "。";
+    if(doi) s += doi;
+  }else if(e.type==="web"){
+    s += `「${title}」`;
+    if(cont) s += `${cont}、`;
+    if(e.url) s += e.url;
+    const acc=accessedFmt(e.accessed,"wabun");
+    if(acc) s += `（${acc}）`;
+    s += "。";
+  }else{
+    s += `『${title}』`;
+    if(cont) s += `${cont}。`;
+  }
+  return s.trim();
+}
+function sortKey(e){
+  const a=parseAuthors(e.authors)[0];
+  return ((a? a.last : e.title||"")+" "+(e.year||"")).toLowerCase();
+}
+function sortedEntries(list){ return [...list].sort((x,y)=>sortKey(x).localeCompare(sortKey(y),"ja")); }
+function warningsFor(e, all){
+  const w=[];
+  if(!String(e.authors||"").trim()) w.push("著者が未入力");
+  if(!/^\d{4}$/.test(String(e.year||""))) w.push("出版年が未入力か西暦でない");
+  if(!String(e.title||"").trim()) w.push("題名が未入力");
+  if(e.doi && !/^10\.\d{4,9}\/\S+$/.test(String(e.doi).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")))
+    w.push("DOIの形が通常と違う");
+  if(e.type==="web" && !e.url) w.push("ウェブなのにURLがない");
+  if(e.type==="article" && !e.container) w.push("収録誌名が未入力");
+  const dup = all.some(o=>o!==e && o.title && e.title &&
+    o.title.trim().toLowerCase()===e.title.trim().toLowerCase() && String(o.year)===String(e.year));
+  if(dup) w.push("同じ題名と年の文献が重複している");
+  return w;
+}
+function bibKey(e, used){
+  const a=parseAuthors(e.authors)[0];
+  let base = ((a? a.last : "anon").toLowerCase().replace(/[^a-z0-9]/g,"") || "ref") + (e.year||"");
+  let key=base, n=2;
+  while(used.has(key)) key=base+(n++);
+  used.add(key); return key;
+}
+function toBibTeX(list){
+  const used=new Set();
+  return sortedEntries(list).map(e=>{
+    const type = e.type==="article"?"article":(e.type==="web"?"misc":"book");
+    const fields=[["author",parseAuthors(e.authors).map(a=>a.first? a.last+", "+a.first : a.last).join(" and ")],
+      ["title",e.title],["year",e.year]];
+    if(e.type==="article"){ fields.push(["journal",e.container],["volume",e.volume],["number",e.issue],["pages",String(e.pages||"").replace("-","--")]); }
+    if(e.type==="book") fields.push(["publisher",e.container]);
+    if(e.type==="web") fields.push(["howpublished",e.container],["note",e.accessed? "Accessed "+e.accessed:""]);
+    fields.push(["doi",String(e.doi||"").replace(/^https?:\/\/(dx\.)?doi\.org\//,"")],["url",e.url]);
+    const body=fields.filter(([,v])=>String(v||"").trim())
+      .map(([k,v])=>`  ${k} = {${String(v).replace(/[{}]/g,"")}}`).join(",\n");
+    return `@${type}{${bibKey(e,used)},\n${body}\n}`;
+  }).join("\n\n");
+}
+function parseBibTeX(text){
+  const out=[];
+  const re=/@(book|article|misc|inproceedings|phdthesis|mastersthesis)\s*\{([^,]+),([\s\S]*?)\n\}/gi;
+  let m;
+  while((m=re.exec(String(text||"")))!==null){
+    const body=m[3], get=name=>{
+      const mm=body.match(new RegExp(name+"\\s*=\\s*\\{([^{}]*)\\}","i")) ||
+               body.match(new RegExp(name+'\\s*=\\s*"([^"]*)"',"i")) ||
+               body.match(new RegExp(name+"\\s*=\\s*([0-9]+)","i"));
+      return mm? mm[1].trim() : "";
+    };
+    const authors=get("author").split(/\s+and\s+/i).join("; ");
+    out.push({
+      type: m[1].toLowerCase()==="article"||m[1].toLowerCase()==="inproceedings" ? "article"
+           : m[1].toLowerCase()==="misc" ? "web" : "book",
+      authors, year:get("year"), title:get("title"),
+      container:get("journal")||get("publisher")||get("booktitle")||get("howpublished"),
+      volume:get("volume"), issue:get("number"),
+      pages:get("pages").replace("--","-"), doi:get("doi"), url:get("url"), accessed:""
+    });
+  }
+  return out.filter(e=>e.title||e.authors);
+}
+function sanitizeState(raw){
+  const empty={entries:[], stamps:{}, style:"apa"};
+  if(!raw || typeof raw!=="object") return empty;
+  const entries=Array.isArray(raw.entries)? raw.entries.filter(e=>e && typeof e==="object")
+    .slice(0,500).map(e=>({
+      id: typeof e.id==="string"? e.id : Math.random().toString(36).slice(2),
+      type: ["book","article","web"].includes(e.type)? e.type : "book",
+      authors:String(e.authors||"").slice(0,500), year:String(e.year||"").slice(0,10),
+      title:String(e.title||"").slice(0,1000), container:String(e.container||"").slice(0,500),
+      volume:String(e.volume||"").slice(0,20), issue:String(e.issue||"").slice(0,20),
+      pages:String(e.pages||"").slice(0,30), doi:String(e.doi||"").slice(0,200),
+      url:String(e.url||"").slice(0,1000), accessed:String(e.accessed||"").slice(0,20)
+    })) : [];
+  const stamps={};
+  if(raw.stamps && typeof raw.stamps==="object")
+    for(const s of STYLES) if(raw.stamps[s]===true) stamps[s]=true;
+  return {entries, stamps, style: STYLES.includes(raw.style)? raw.style : "apa"};
+}
+function rankFor(count){
+  let r=RANKS[0][1];
+  for(const [n,name] of RANKS) if(count>=n) r=name;
+  return r;
+}
+/* ===== ここまで純粋ロジック ===== */
+
+const KEY="innyo-cho-v1";
+let state=sanitizeState(null);
+try{ state=sanitizeState(JSON.parse(localStorage.getItem(KEY)||"null")); }catch(_){ state=sanitizeState(null); }
+const $=id=>document.getElementById(id);
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch(_){ toast("保存に失敗しました。ブラウザの空き容量を確認してください"); return false; }
+}
+function esc(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function render(){
+  document.querySelectorAll("#style-group button").forEach(b=>
+    b.setAttribute("aria-pressed", String(b.dataset.style===state.style)));
+  const sorted=sortedEntries(state.entries);
+  $("refs").innerHTML = sorted.length
+    ? sorted.map(e=>`<p>${esc(formatEntry(e,state.style))}</p>`).join("")
+    : `<p class="empty">まだ文献がありません。上の欄から加えるか、見本を入れてみてください。</p>`;
+  $("count").textContent = state.entries.length? `${state.entries.length}件・${STYLE_NAMES[state.style]}様式` : "";
+  const q=$("f-search").value.trim().toLowerCase();
+  const shown=sorted.filter(e=>!q || (e.authors+" "+e.title+" "+e.container).toLowerCase().includes(q));
+  $("entries").innerHTML = shown.length? shown.map(e=>{
+    const w=warningsFor(e,state.entries);
+    const typeName={book:"書籍",article:"論文",web:"ウェブ"}[e.type];
+    return `<div class="entry"><div><strong>${esc(e.title||"（題名未入力）")}</strong></div>
+      <div class="meta">${typeName}・${esc(e.authors||"著者未入力")}・${esc(e.year||"年未入力")}${e.container? "・"+esc(e.container):""}</div>
+      ${w.length? `<div class="warn">⚠ ${esc(w.join("／"))}</div>`:""}
+      <div class="row"><button type="button" data-edit="${esc(e.id)}">編集欄へ戻す</button>
+      <button type="button" class="danger" data-del="${esc(e.id)}">外す</button></div></div>`;
+  }).join("") : `<p class="hint">${state.entries.length? "検索に合う文献がありません。" : "帖は空です。"}</p>`;
+  $("entries").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
+    if(b.dataset.armed){ state.entries=state.entries.filter(e=>e.id!==b.dataset.del);
+      if(save()){ render(); toast("帖から外しました"); } }
+    else{ b.dataset.armed="1"; b.classList.add("armed"); b.textContent="本当に外す";
+      setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.classList.remove("armed"); b.textContent="外す"; } },4000); }
+  }));
+  $("entries").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>{
+    const e=state.entries.find(x=>x.id===b.dataset.edit); if(!e) return;
+    fillForm(e); state.entries=state.entries.filter(x=>x.id!==e.id); save(); render();
+    $("form").scrollIntoView({behavior:"smooth"}); $("f-title").focus();
+    toast("編集欄へ戻しました。直して「帖に加える」を押してください");
+  }));
+  $("stamps").innerHTML=STYLES.map(s=>
+    `<div class="stamp ${state.stamps[s]?"got":""}">${STYLE_NAMES[s]}<br>${state.stamps[s]?"押印済み":"未押印"}</div>`).join("");
+  const got=STYLES.filter(s=>state.stamps[s]).length;
+  $("rank-line").textContent=`位: ${rankFor(state.entries.length)}（文献 ${state.entries.length}件、蔵書印 ${got}/4）。様式ごとにコピーすると印が押されます。`;
+}
+function fillForm(e){
+  $("f-type").value=e.type; $("f-authors").value=e.authors; $("f-year").value=e.year;
+  $("f-title").value=e.title; $("f-container").value=e.container; $("f-volume").value=e.volume;
+  $("f-issue").value=e.issue; $("f-pages").value=e.pages; $("f-doi").value=e.doi;
+  $("f-url").value=e.url; $("f-accessed").value=e.accessed;
+}
+function readForm(){
+  return { id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+    type:$("f-type").value, authors:$("f-authors").value.trim(), year:$("f-year").value.trim(),
+    title:$("f-title").value.trim(), container:$("f-container").value.trim(),
+    volume:$("f-volume").value.trim(), issue:$("f-issue").value.trim(),
+    pages:$("f-pages").value.trim(), doi:$("f-doi").value.trim(),
+    url:$("f-url").value.trim(), accessed:$("f-accessed").value.trim() };
+}
+$("btn-add").addEventListener("click",()=>{
+  const e=readForm();
+  if(!e.title && !e.authors){ $("form-hint").textContent="著者か題名のどちらかは入れてください。"; return; }
+  $("form-hint").textContent="";
+  state.entries.push(e);
+  if(save()){ render(); toast("帖に加えました"); fillForm({type:e.type,authors:"",year:"",title:"",container:"",volume:"",issue:"",pages:"",doi:"",url:"",accessed:""}); }
+  else state.entries.pop();
+});
+$("btn-sample").addEventListener("click",()=>{
+  const samples=[
+    {type:"article",authors:"Smith, John; Lee, Maria",year:"2024",title:"The craft of citation in small workshops",container:"Journal of Examples",volume:"12",issue:"3",pages:"45-67",doi:"10.1000/xyz123",url:"",accessed:""},
+    {type:"book",authors:"山田太郎",year:"2022",title:"書誌のたのしみ",container:"工房出版",volume:"",issue:"",pages:"",doi:"",url:"",accessed:""},
+    {type:"web",authors:"佐藤花子",year:"2026",title:"引用の作法",container:"学びの広場",volume:"",issue:"",pages:"",doi:"",url:"https://example.org/citation",accessed:"2027-01-02"}
+  ];
+  for(const s of samples) state.entries.push({...s,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7)});
+  if(save()){ render(); toast("見本3件を入れました（架空の文献です）"); }
+});
+document.querySelectorAll("#style-group button").forEach(b=>b.addEventListener("click",()=>{
+  state.style=b.dataset.style; save(); render();
+}));
+$("f-search").addEventListener("input",render);
+async function copyText(text, okMsg){
+  try{ await navigator.clipboard.writeText(text); toast(okMsg); return true; }
+  catch(_){
+    const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta);
+    ta.select(); let ok=false;
+    try{ ok=document.execCommand("copy"); }catch(__){}
+    ta.remove(); toast(ok? okMsg : "コピーできませんでした。書き出しを使ってください"); return ok;
+  }
+}
+$("btn-copy").addEventListener("click",async()=>{
+  if(!state.entries.length){ toast("コピーする文献がありません"); return; }
+  const text=sortedEntries(state.entries).map(e=>formatEntry(e,state.style)).join("\n\n");
+  if(await copyText(text, `${STYLE_NAMES[state.style]}様式でコピーしました`)){
+    if(!state.stamps[state.style]){ state.stamps[state.style]=true; save(); render(); }
+  }
+});
+function download(name,text){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+  a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$("btn-bib").addEventListener("click",()=>{
+  if(!state.entries.length){ toast("書き出す文献がありません"); return; }
+  download("references.bib", toBibTeX(state.entries)+"\n"); toast("BibTeXを書き出しました");
+});
+$("btn-txt").addEventListener("click",()=>{
+  if(!state.entries.length){ toast("書き出す文献がありません"); return; }
+  download("references.txt", sortedEntries(state.entries).map(e=>formatEntry(e,state.style)).join("\n\n")+"\n");
+  toast("テキストを書き出しました");
+});
+$("btn-import").addEventListener("click",()=>{
+  const parsed=parseBibTeX($("f-bib").value);
+  if(!parsed.length){ $("import-hint").textContent="読み取れる項目がありませんでした。@book{...} の形か確認してください。"; return; }
+  for(const p of parsed) state.entries.push({...p,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7)});
+  if(save()){ $("import-hint").textContent=`${parsed.length}件を加えました。`; $("f-bib").value=""; render(); }
+});
+$("btn-clear").addEventListener("click",e=>{
+  const b=e.currentTarget;
+  if(b.dataset.armed){ state.entries=[]; state.stamps={}; delete b.dataset.armed;
+    b.classList.remove("armed"); b.textContent="帖を空にする";
+    if(save()){ render(); toast("帖を空にしました"); } }
+  else{ b.dataset.armed="1"; b.classList.add("armed"); b.textContent="本当に空にする（全件と印）";
+    setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.classList.remove("armed"); b.textContent="帖を空にする"; } },4000); }
+});
+render();
+</script>
+<script src="https://studysaltmuse.github.io/rating.js" defer></script>
+</body>
+</html>
